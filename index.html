@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buenas noches, Sara ✨</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- Lienzo para flores, destellos y corazón de faroles -->
+    <canvas id="canvas-escena"></canvas>
+
+    <!-- Escena principal con fondo rojo -->
+    <div id="escena-principal" class="escena-principal">
+        <div class="resplandor-rojo"></div>
+
+        <div class="tarjeta-amor">
+            <h1>Buenas noches, Sara ✨</h1>
+            <p>
+                Descansa bonito, mi niña. Ojalá hoy hayas tenido ratos lindos y duermas bien tranquila. 
+                Te quiero.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("canvas-escena");
+        const ctx = canvas.getContext("2d");
+
+        let faroles = [];
+        let flores = [];
+        let destellos = [];
+        let tiempo = 0;
+
+        const coloresFarol = ["#ffbe55", "#ffd166", "#ff8c69", "#ffb3c1", "#ffe5b4"];
+        const paletasFlores = [
+            { petalo: "#ff4d6d", centro: "#ffd166" },
+            { petalo: "#ff758f", centro: "#fff3b0" },
+            { petalo: "#ff8fa3", centro: "#ffe66d" },
+            { petalo: "#ffb3c1", centro: "#ffbe0b" }
+        ];
+
+        function ajustarCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            faroles.forEach(f => f.actualizarObjetivo());
+        }
+        ajustarCanvas();
+        window.addEventListener("resize", ajustarCanvas);
+
+        function puntoCorazon(t, escala) {
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = -(
+                13 * Math.cos(t) -
+                5 * Math.cos(2 * t) -
+                2 * Math.cos(3 * t) -
+                Math.cos(4 * t)
+            );
+            return {
+                x: canvas.width / 2 + x * escala,
+                y: canvas.height / 2 - 20 + y * escala
+            };
+        }
+
+        function obtenerEscalaCorazon() {
+            const menorLado = Math.min(canvas.width, canvas.height);
+            return Math.max(8.5, Math.min(17, menorLado / 44));
+        }
+
+        class FarolCorazon {
+            constructor(indice, total) {
+                this.indice = indice;
+                this.total = total;
+                this.t = (indice / total) * Math.PI * 2;
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height + 35 + Math.random() * 190;
+                this.tamano = Math.random() * 3.5 + 6.5;
+                this.color = coloresFarol[indice % coloresFarol.length];
+                this.fase = Math.random() * Math.PI * 2;
+                this.velSubida = 0.017 + (indice % 5) * 0.0025;
+                this.progreso = 0;
+                this.actualizarObjetivo();
+            }
+
+            actualizarObjetivo() {
+                const escala = obtenerEscalaCorazon();
+                const obj = puntoCorazon(this.t, escala);
+                this.objX = obj.x;
+                this.objY = obj.y;
+            }
+
+            actualizar() {
+                this.actualizarObjetivo();
+                if (this.progreso < 1) {
+                    this.progreso = Math.min(1, this.progreso + this.velSubida);
+                }
+
+                const flotarX = Math.sin(tiempo * 0.03 + this.fase) * (this.progreso > 0.7 ? 3.5 : 14);
+                const flotarY = Math.cos(tiempo * 0.025 + this.fase) * (this.progreso > 0.7 ? 3.5 : 8);
+
+                this.x += (this.objX + flotarX - this.x) * 0.065;
+                this.y += (this.objY + flotarY - this.y) * 0.065;
+            }
+
+            dibujar() {
+                const brillo = 0.85 + Math.sin(tiempo * 0.08 + this.fase) * 0.15;
+
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                const gradHalo = ctx.createRadialGradient(0, 0, 1, 0, 0, this.tamano * 2.8);
+                gradHalo.addColorStop(0, "rgba(255, 224, 130, 0.75)");
+                gradHalo.addColorStop(0.5, "rgba(255, 140, 105, 0.25)");
+                gradHalo.addColorStop(1, "transparent");
+                ctx.fillStyle = gradHalo;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.tamano * 2.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                const w = this.tamano * 1.15;
+                const h = this.tamano * 1.45;
+                const gradCuerpo = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+                gradCuerpo.addColorStop(0, "#fff8d6");
+                gradCuerpo.addColorStop(0.55, this.color);
+                gradCuerpo.addColorStop(1, "#c9184a");
+
+                ctx.globalAlpha = brillo;
+                ctx.fillStyle = gradCuerpo;
+                ctx.beginPath();
+                ctx.roundRect(-w / 2, -h / 2, w, h, 3);
+                ctx.fill();
+
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.arc(0, h * 0.08, this.tamano * 0.24, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        class FlorFlotante {
+            constructor(inicial = false) {
+                this.reiniciar(inicial);
+            }
+
+            reiniciar(inicial = false) {
+                this.x = Math.random() * canvas.width;
+                this.y = inicial ? Math.random() * canvas.height : canvas.height + 30;
+                this.tamano = Math.random() * 7 + 8;
+                this.petalos = 5 + Math.floor(Math.random() * 2);
+                this.velY = Math.random() * 0.8 + 0.45;
+                this.velX = (Math.random() - 0.5) * 0.6;
+                this.rotacion = Math.random() * Math.PI * 2;
+                this.velRotacion = (Math.random() - 0.5) * 0.015;
+                this.fase = Math.random() * Math.PI * 2;
+                this.alfa = Math.random() * 0.45 + 0.45;
+                const paleta = paletasFlores[Math.floor(Math.random() * paletasFlores.length)];
+                this.colorPetalo = paleta.petalo;
+                this.colorCentro = paleta.centro;
+            }
+
+            actualizar() {
+                this.y -= this.velY;
+                this.x += this.velX + Math.sin(tiempo * 0.02 + this.fase) * 0.45;
+                this.rotacion += this.velRotacion;
+
+                if (this.y < -40 || this.x < -50 || this.x > canvas.width + 50) {
+                    this.reiniciar(false);
+                }
+            }
+
+            dibujar() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotacion);
+                ctx.globalAlpha = this.alfa;
+
+                for (let i = 0; i < this.petalos; i++) {
+                    ctx.rotate((Math.PI * 2) / this.petalos);
+                    ctx.fillStyle = this.colorPetalo;
+                    ctx.beginPath();
+                    ctx.ellipse(0, -this.tamano * 0.55, this.tamano * 0.34, this.tamano * 0.62, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = this.colorCentro;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.tamano * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        class DestelloSuave {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.radio = Math.random() * 2 + 0.8;
+                this.fase = Math.random() * Math.PI * 2;
+                this.vel = Math.random() * 0.04 + 0.02;
+            }
+
+            actualizar() {
+                this.fase += this.vel;
+            }
+
+            dibujar() {
+                const alpha = 0.25 + (Math.sin(this.fase) + 1) * 0.35;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = "#ffe5ec";
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = "#ff758f";
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radio, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function iniciarEscena() {
+            for (let i = 0; i < 32; i++) {
+                flores.push(new FlorFlotante(true));
+            }
+            for (let i = 0; i < 45; i++) {
+                destellos.push(new DestelloSuave());
+            }
+
+            const totalFaroles = 68;
+            for (let i = 0; i < totalFaroles; i++) {
+                faroles.push(new FarolCorazon(i, totalFaroles));
+            }
+
+            animarEscena();
+        }
+
+        function animarEscena() {
+            tiempo++;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            destellos.forEach(d => {
+                d.actualizar();
+                d.dibujar();
+            });
+
+            flores.forEach(flor => {
+                flor.actualizar();
+                flor.dibujar();
+            });
+
+            faroles.forEach(farol => {
+                farol.actualizar();
+                farol.dibujar();
+            });
+
+            requestAnimationFrame(animarEscena);
+        }
+
+        iniciarEscena();
+    </script>
+</body>
+</html>
